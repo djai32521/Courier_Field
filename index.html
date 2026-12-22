@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>쿠리어 필드 — Google AI Studio(Gemini)로 만든 파스텔 장난감 도시 택배 배달 3D 게임</title>
+<meta name="description" content="파스텔 장난감 도시를 미니 택배차로 달리며 소포를 배달하는 3D 아이소메트릭 게임. Gemini가 오늘의 주문·손님 메모를 만들고 근무 평가를 써 줍니다. 무료, 설치 없음, 한국어/영어.">
+<meta name="keywords" content="쿠리어 필드, 택배 게임, 배달 게임, 아이소메트릭, Three.js 게임, 웹 게임, Google AI Studio, Gemini API, AI 게임, delivery game, isometric">
+<link rel="canonical" href="https://djai32521.github.io/Courier_Field/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="쿠리어 필드 — 파스텔 장난감 도시 택배 배달 3D 게임">
+<meta property="og:description" content="미니 택배차로 마시멜로 타운을 누비며 소포 배달! Gemini가 주문과 근무 평가를 만들어 줍니다.">
+<meta property="og:url" content="https://djai32521.github.io/Courier_Field/">
+<meta property="og:image" content="https://djai32521.github.io/Courier_Field/og.png">
+<meta name="theme-color" content="#ff8fab">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"쿠리어 필드 (Courier Field)","url":"https://djai32521.github.io/Courier_Field/","applicationCategory":"GameApplication","operatingSystem":"Web","inLanguage":["ko","en"],"genre":"Casual delivery game","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"},"description":"Three.js 아이소메트릭 택배 배달 게임. Google AI Studio의 Gemini API가 주문 목록과 근무 평가를 생성합니다."}
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="cv" aria-label="game"></canvas>
+
+<header class="top">
+  <div class="brand"><span class="logo">📦</span><div><b data-i18n="appName">쿠리어 필드</b><small data-i18n="tagline">Google AI Studio · Gemini로 만든 장난감 도시 택배 게임</small></div></div>
+  <div class="tools">
+    <span id="demoBadge" class="badge" hidden>DEMO</span>
+    <button id="soundBtn" class="ghost icon" aria-label="sound">🔊</button>
+    <button id="langBtn" class="ghost" aria-label="language">EN</button>
+    <button id="keyBtn" class="ghost" data-i18n="apiKey">API 키</button>
+  </div>
+</header>
+
+<div id="hud" class="hud" hidden>
+  <div class="stats">
+    <div class="stat"><span data-i18n="time">시간</span><b id="hTime">2:30</b></div>
+    <div class="stat"><span data-i18n="score">점수</span><b id="hScore">0</b></div>
+    <div class="stat"><span data-i18n="delivered">배달</span><b id="hDone">0</b></div>
+    <div class="stat combo" id="hComboBox"><span data-i18n="combo">콤보</span><b id="hCombo">x0</b></div>
+  </div>
+  <div class="compass" id="compass"><div class="arrow" id="arrow">▲</div><small id="dist">—</small></div>
+  <aside class="orders card" id="orders"></aside>
+  <canvas id="mini" width="180" height="180" class="mini"></canvas>
+  <div class="hint" id="hint" data-i18n="hint">방향키/WASD로 운전 · 창고에서 소포를 싣고 표시된 집으로!</div>
+</div>
+
+<div class="pad" id="pad" hidden>
+  <button data-d="up">▲</button><button data-d="left">◀</button><button data-d="right">▶</button><button data-d="down">▼</button>
+</div>
+
+<section id="startScr" class="overlay">
+  <div class="panel">
+    <div class="kick" data-i18n="kick">AI STUDIO 앱 · 3D 아이소메트릭 배달 게임</div>
+    <h1 data-i18n="heroTitle">마시멜로 타운에<br><em>택배 왔어요!</em></h1>
+    <p class="muted" data-i18n="heroSub">미니 택배차로 파스텔 장난감 도시를 달리며 2분 30초 동안 최대한 많은 소포를 배달하세요. 주문과 손님 메모는 Gemini가 만들어 줍니다.</p>
+    <div class="brief card">
+      <div class="head"><h3 data-i18n="briefTitle">오늘의 배차 브리핑</h3><span id="srcTag" class="tag"></span></div>
+      <p id="briefing" class="briefing"></p>
+      <ol id="orderPreview" class="preview"></ol>
+    </div>
+    <div class="gen">
+      <input id="themeIn" data-i18n-ph="themePh" placeholder="배송 테마 (예: 크리스마스 이브, 공룡 축제)">
+      <button id="genBtn" class="ghost" data-i18n="genOrders">✨ AI로 주문 생성</button>
+    </div>
+    <div class="row">
+      <button id="startBtn" class="primary big" data-i18n="start">🚚 배달 시작</button>
+    </div>
+    <ul class="howto">
+      <li data-i18n="how1">⌨️ 방향키 / WASD (모바일은 화면 패드)</li>
+      <li data-i18n="how2">🏠 창고(분홍 지붕)에서 소포를 최대 3개 싣기</li>
+      <li data-i18n="how3">📍 같은 색 표시가 뜬 집 앞에 서면 배달 완료</li>
+      <li data-i18n="how4">⚡ 빨리 배달할수록 보너스 · 🥚 깨지기 쉬운 소포는 부딪히지 않기</li>
+    </ul>
+  </div>
+</section>
+
+<section id="endScr" class="overlay" hidden>
+  <div class="panel">
+    <div class="kick" data-i18n="shiftOver">근무 종료!</div>
+    <h1 id="endScore">0</h1>
+    <div class="stars" id="stars">★★★</div>
+    <div class="kpis" id="endKpis"></div>
+    <div class="card report">
+      <div class="head"><h3 data-i18n="reportTitle">AI 배차 매니저의 근무 평가</h3><button id="reportBtn" class="primary sm" data-i18n="genReport">평가 받기</button></div>
+      <div id="report" class="muted" data-i18n="reportEmpty">버튼을 누르면 Gemini가 오늘 근무를 분석하고 다음 근무 팁을 알려 줍니다.</div>
+    </div>
+    <div class="row"><button id="againBtn" class="primary big" data-i18n="again">🔁 다시 배달</button></div>
+  </div>
+</section>
+
+<footer class="foot">
+  <span data-i18n="foot">API 키는 이 브라우저(localStorage)에만 저장되며 Google Gemini API 외 어디에도 전송되지 않습니다.</span>
+  <a href="https://github.com/djai32521/Courier_Field" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h3 data-i18n="keyTitle">Gemini API 키 설정</h3>
+    <p class="muted" data-i18n="keyHelp">Google AI Studio(aistudio.google.com) → Get API key에서 무료로 발급받을 수 있습니다. 키가 없어도 게임은 기본 주문으로 플레이할 수 있어요.</p>
+    <label>API Key<input id="keyIn" type="password" placeholder="AIza..." autocomplete="off"></label>
+    <label><span data-i18n="model">모델</span><input id="modelIn" placeholder="gemini-2.5-flash"></label>
+    <div class="row end"><button value="cancel" class="ghost" data-i18n="cancel">취소</button><button id="keySave" value="ok" class="primary" data-i18n="save">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<div id="pop" class="pop"></div>
+<script src="i18n.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
